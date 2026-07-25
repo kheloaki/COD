@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useAuthActions } from "@convex-dev/auth/react";
 import { useMutation } from "convex/react";
 import { useRouter } from "next/navigation";
@@ -22,11 +23,12 @@ import {
   slugify,
 } from "@/lib/store-options";
 
-export function SignInForm() {
+type AuthMode = "signIn" | "signUp";
+
+export function SignInForm({ mode }: { mode: AuthMode }) {
   const { signIn } = useAuthActions();
   const onboard = useMutation(api.tenants.onboardFromSignup);
   const router = useRouter();
-  const [step, setStep] = useState<"signIn" | "signUp">("signIn");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -55,8 +57,8 @@ export function SignInForm() {
         void (async () => {
           try {
             await signIn("password", formData);
-            if (step === "signUp") {
-              const result = await onboard({
+            if (mode === "signUp") {
+              await onboard({
                 storeName: storeName.trim(),
                 storeSlug: storeSlug.trim() || slugify(storeName),
                 country,
@@ -65,13 +67,8 @@ export function SignInForm() {
                 confirmationFeePerDelivered: Number(confirmationFee) || 0,
                 defaultShippingFee: Number(shippingFee) || 0,
               });
-              router.push("/admin/dashboard");
-              if (result.storeUrl) {
-                // keep on dashboard; store is ready
-              }
-            } else {
-              router.push("/admin/dashboard");
             }
+            router.push("/admin/dashboard");
           } catch (err) {
             setError(
               err instanceof Error ? err.message : "Authentication failed",
@@ -101,11 +98,11 @@ export function SignInForm() {
           type="password"
           placeholder="••••••••"
           required
-          autoComplete={step === "signIn" ? "current-password" : "new-password"}
+          autoComplete={mode === "signIn" ? "current-password" : "new-password"}
         />
       </div>
 
-      {step === "signUp" && (
+      {mode === "signUp" && (
         <div className="space-y-4 rounded-2xl border border-neutral-200 bg-neutral-50/80 p-4">
           <p className="text-sm font-semibold text-slate-800">Your store</p>
 
@@ -227,14 +224,15 @@ export function SignInForm() {
                 placeholder="0"
               />
               <p className="text-xs text-neutral-400">
-                Leave 0 if delivery is included in product price. Call center can add extras per order.
+                Leave 0 if delivery is included in product price. Call center can
+                add extras per order.
               </p>
             </div>
           </div>
         </div>
       )}
 
-      <input name="flow" type="hidden" value={step} />
+      <input name="flow" type="hidden" value={mode} />
 
       {error && (
         <p className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
@@ -245,23 +243,34 @@ export function SignInForm() {
       <Button type="submit" className="w-full rounded-xl" disabled={loading}>
         {loading
           ? "Please wait…"
-          : step === "signIn"
+          : mode === "signIn"
             ? "Sign in"
             : "Create store & account"}
       </Button>
 
-      <button
-        type="button"
-        className="w-full text-center text-sm text-neutral-500 hover:text-neutral-800"
-        onClick={() => {
-          setError(null);
-          setStep(step === "signIn" ? "signUp" : "signIn");
-        }}
-      >
-        {step === "signIn"
-          ? "Need an account? Sign up with your store"
-          : "Already have an account? Sign in"}
-      </button>
+      <p className="w-full text-center text-sm text-neutral-500">
+        {mode === "signIn" ? (
+          <>
+            Need an account?{" "}
+            <Link
+              href="/signup"
+              className="font-medium text-neutral-800 hover:underline"
+            >
+              Sign up with your store
+            </Link>
+          </>
+        ) : (
+          <>
+            Already have an account?{" "}
+            <Link
+              href="/signin"
+              className="font-medium text-neutral-800 hover:underline"
+            >
+              Sign in
+            </Link>
+          </>
+        )}
+      </p>
     </form>
   );
 }

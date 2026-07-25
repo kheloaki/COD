@@ -12,10 +12,10 @@ export default function SignInPage() {
             Sign in
           </h1>
           <p className="text-sm text-neutral-500">
-            Create your store on signup — then manage COD orders.
+            Access your COD dashboard and manage orders.
           </p>
         </div>
-        <SignInForm />
+        <SignInForm mode="signIn" />
       </div>
     </div>
   );
