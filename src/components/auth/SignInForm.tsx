@@ -56,7 +56,9 @@ export function SignInForm({ mode }: { mode: AuthMode }) {
 
         void (async () => {
           try {
-            await signIn("password", formData);
+            const email = String(formData.get("email") ?? "").trim();
+            const password = String(formData.get("password") ?? "");
+            await signIn("password", { email, password, flow: mode });
             if (mode === "signUp") {
               await onboard({
                 storeName: storeName.trim(),
@@ -70,9 +72,29 @@ export function SignInForm({ mode }: { mode: AuthMode }) {
             }
             router.push("/admin/dashboard");
           } catch (err) {
-            setError(
-              err instanceof Error ? err.message : "Authentication failed",
-            );
+            const raw =
+              err instanceof Error ? err.message : "Authentication failed";
+            const lower = raw.toLowerCase();
+            if (
+              lower.includes("invalidaccountid") ||
+              lower.includes("invalid credentials")
+            ) {
+              setError(
+                mode === "signIn"
+                  ? "Invalid email or password. Production is a new database — create an account on Sign up first."
+                  : "Could not create account. Try a different email.",
+              );
+            } else if (lower.includes("server error")) {
+              setError(
+                mode === "signIn"
+                  ? "Sign-in failed. If this is your first time in production, use Sign up to create an account."
+                  : "Sign-up failed on the server. Try again in a moment.",
+              );
+            } else if (lower.includes("already exists") || lower.includes("already used")) {
+              setError("An account with this email already exists. Sign in instead.");
+            } else {
+              setError(raw);
+            }
           } finally {
             setLoading(false);
           }
