@@ -265,3 +265,68 @@ export const update = mutation({
     return { ok: true };
   },
 });
+
+export const remove = mutation({
+  args: { productId: v.id("products") },
+  handler: async (ctx, args) => {
+    const me = await requireAdmin(ctx);
+    const product = await ctx.db.get(args.productId);
+    if (!product) throw new Error("Product not found");
+    if (!canAccessTenant(me, product.tenantId)) {
+      throw new Error("Forbidden");
+    }
+
+    const orderItems = await ctx.db
+      .query("orderItems")
+      .withIndex("by_product", (q) => q.eq("productId", product._id))
+      .take(1);
+    if (orderItems.length > 0) {
+      throw new Error(
+        "Cannot delete a product that appears on orders. Archive it instead.",
+      );
+    }
+
+    const [variants, options, media, history] = await Promise.all([
+      ctx.db
+        .query("productVariants")
+        .withIndex("by_product", (q) => q.eq("productId", product._id))
+        .collect(),
+      ctx.db
+        .query("productOptions")
+        .withIndex("by_product", (q) => q.eq("productId", product._id))
+        .collect(),
+      ctx.db
+        .query("media")
+        .withIndex("by_product", (q) => q.eq("productId", product._id))
+        .collect(),
+      ctx.db
+        .query("inventoryHistory")
+        .withIndex("by_product", (q) => q.eq("productId", product._id))
+        .collect(),
+    ]);
+
+    for (const variant of variants) {
+      const variantHistory = await ctx.db
+        .query("inventoryHistory")
+        .withIndex("by_variant", (q) => q.eq("variantId", variant._id))
+        .collect();
+      for (const row of variantHistory) {
+        await ctx.db.delete(row._id);
+      }
+      await ctx.db.delete(variant._id);
+    }
+
+    for (const option of options) {
+      await ctx.db.delete(option._id);
+    }
+    for (const item of media) {
+      await ctx.db.delete(item._id);
+    }
+    for (const row of history) {
+      await ctx.db.delete(row._id);
+    }
+
+    await ctx.db.delete(product._id);
+    return { ok: true };
+  },
+});

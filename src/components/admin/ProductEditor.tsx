@@ -18,6 +18,7 @@ import { VariantManager } from './VariantManager'
 import { ProductInventoryDetail } from './ProductInventoryDetail'
 import { ProductFicheEditor } from './ProductFicheEditor'
 import { useCurrency } from '@/hooks/use-currency'
+import { toast } from 'sonner'
 import {
   type ProductFicheFormData,
   emptyFicheFormData,
@@ -275,6 +276,32 @@ export function ProductEditor({ productId }: { productId?: string }) {
     }
   }
 
+  const handleDeleteProduct = async () => {
+    if (!productId) return
+    if (
+      !confirm(
+        `Delete « ${formData.title || 'this product'} »? This removes variants, media, and stock history. Products used on orders cannot be deleted.`,
+      )
+    ) {
+      return
+    }
+    try {
+      const res = await fetch(`/api/admin/products/${productId}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to delete product')
+        return
+      }
+      toast.success('Product deleted')
+      router.push('/admin/products')
+    } catch (error) {
+      console.error('Failed to delete product:', error)
+      toast.error('Failed to delete product')
+    }
+  }
+
   const generateSlug = (title: string) => {
     return title
       .toLowerCase()
@@ -310,6 +337,16 @@ export function ProductEditor({ productId }: { productId?: string }) {
           </div>
         </div>
         <div className="flex items-center gap-2">
+          {productId && (
+            <Button
+              variant="outline"
+              className="border-red-200 text-red-700 hover:bg-red-50"
+              onClick={() => void handleDeleteProduct()}
+            >
+              <Trash2 className="h-4 w-4 mr-2" />
+              Delete
+            </Button>
+          )}
           <Button variant="outline" onClick={() => handleSave(false)} disabled={saving}>
             <Save className="h-4 w-4 mr-2" />
             Save Draft

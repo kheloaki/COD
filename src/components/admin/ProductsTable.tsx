@@ -8,11 +8,12 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs'
 import { Checkbox } from '@/components/ui/checkbox'
 import { getTenantSelection } from '@/lib/tenant-client'
-import { ArrowUpDown, Search, Filter, MoreVertical, FileText, MessageCircle, Plus, Warehouse, Grid3x3, List } from 'lucide-react'
+import { ArrowUpDown, Search, Filter, FileText, MessageCircle, Plus, Warehouse, Grid3x3, List, Trash2 } from 'lucide-react'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ProductInventoryDetail } from './ProductInventoryDetail'
 import { useCurrency } from '@/hooks/use-currency'
+import { toast } from 'sonner'
 
 interface Product {
   id: string
@@ -116,6 +117,36 @@ export function ProductsTable() {
   const getFirstImage = (images: string[]): string | null => {
     if (!images || !Array.isArray(images) || images.length === 0) return null
     return images[0]
+  }
+
+  const handleDeleteProduct = async (product: Product) => {
+    if (
+      !confirm(
+        `Delete « ${product.title} »? This removes variants, media, and stock history. Products used on orders cannot be deleted.`,
+      )
+    ) {
+      return
+    }
+    try {
+      const res = await fetch(`/api/admin/products/${product.id}`, {
+        method: 'DELETE',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'Failed to delete product')
+        return
+      }
+      toast.success('Product deleted')
+      setSelectedProducts((prev) => {
+        const next = new Set(prev)
+        next.delete(product.id)
+        return next
+      })
+      await fetchProducts()
+    } catch (error) {
+      console.error('Failed to delete product:', error)
+      toast.error('Failed to delete product')
+    }
   }
 
   const toggleProductSelection = (productId: string) => {
@@ -291,6 +322,15 @@ export function ProductsTable() {
                           <Warehouse className="h-4 w-4 mr-1" />
                           Stock
                         </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="rounded-xl border-red-100 bg-red-50 font-semibold text-red-700 hover:bg-red-100"
+                          onClick={() => void handleDeleteProduct(product)}
+                          title="Delete product"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
                       </div>
                     </CardContent>
                   </Card>
@@ -387,6 +427,15 @@ export function ProductsTable() {
                                 }}
                               >
                                 <Warehouse className="h-4 w-4 text-slate-700" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 w-8 p-0"
+                                title="Delete product"
+                                onClick={() => void handleDeleteProduct(product)}
+                              >
+                                <Trash2 className="h-4 w-4 text-red-600" />
                               </Button>
                               <Button variant="ghost" size="sm" className="h-8 w-8 p-0" title="View comments">
                                 <MessageCircle className="h-4 w-4 text-slate-600" />

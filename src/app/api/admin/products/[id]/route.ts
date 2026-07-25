@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { api, handleApiError, q } from "@/lib/convex-server";
+import { api, handleApiError, m, q } from "@/lib/convex-server";
 import type { Id } from "../../../../../../convex/_generated/dataModel";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +22,21 @@ export async function GET(
         images: product.media?.map((m: { url?: string }) => m.url).filter(Boolean) ?? [],
       },
     });
+  } catch (error) {
+    return handleApiError(error);
+  }
+}
+
+export async function DELETE(
+  _request: NextRequest,
+  { params }: { params: Promise<{ id: string }> },
+) {
+  try {
+    const { id } = await params;
+    await m(api.products.remove, {
+      productId: id as Id<"products">,
+    });
+    return NextResponse.json({ success: true });
   } catch (error) {
     return handleApiError(error);
   }
